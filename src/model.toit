@@ -489,7 +489,7 @@ class Guild:
   is-available/bool
 
   constructor.from-json json/Map:
-    is-available = not json.contains "unavailable"
+    is-available = (json.get "unavailable") != true
     id = json["id"]
     name = json.get "name"
     icon = json.get "icon"
