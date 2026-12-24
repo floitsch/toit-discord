@@ -114,6 +114,11 @@ class Gateway:
   /**
   Connects to the Gateway and starts listening for events.
   The $gateway-url argument is given by a call to "/gateway/bot" (see $Client.listen).
+
+  Reconnects when the connection is lost. Throws if the gateway closes a connection
+    before it has accepted the session. For example, code 4014 means that one of the
+    $intents isn't enabled for the bot.
+  See https://discord.com/developers/docs/topics/opcodes-and-status-codes#gateway-gateway-close-event-codes.
   */
   connect-and-listen --intents/int gateway-url/string [block]:
     session-id/string? := null
@@ -124,9 +129,7 @@ class Gateway:
       while true:
         should-reconnect := false
         exception := catch --trace --unwind=(: not should-reconnect):
-          if websocket_:
-            websocket_.close
-            websocket_ = null
+          close-websocket_
 
           headers := http.Headers
           client := http.Client.tls network_
@@ -167,7 +170,6 @@ class Gateway:
               sleep --ms=heartbeat-interval-ms
 
 
-          should-reconnect = true
           while true:
             data := null
             timeout := 2 * heartbeat-interval-ms or (Duration --m=2).in-ms
@@ -175,6 +177,7 @@ class Gateway:
               data = websocket_.receive
             if not data:
               logger_.info "null data"
+              if not should-reconnect: throw "Gateway closed the connection"
               break
 
             logger_.debug "received" --tags={ "data": data }
@@ -189,6 +192,8 @@ class Gateway:
                 // may be resumable.
                 session-id = null
                 resume-gateway-url = null
+              // Discord asks for a random delay of 1 to 5 seconds.
+              sleep --ms=(random 1000 5000)
               break
 
             if decoded["op"] == OP-RECONNECT:
@@ -199,6 +204,11 @@ class Gateway:
               continue
 
             if decoded["op"] == OP-DISPATCH:
+              // The gateway accepted the session. Without an accepted session, a
+              // reconnect would lead to an endless loop if the token is wrong or if
+              // an intent isn't enabled for the bot.
+              should-reconnect = true
+
               event := Event.from-json decoded["t"] decoded["d"]
 
               if event is EventReady:
@@ -268,12 +278,17 @@ class Gateway:
     if heartbeat-task_:
       heartbeat-task_.cancel
       heartbeat-task_ = null
-    if websocket_:
-      websocket_.close
-      websocket_ = null
+    close-websocket_
     if network_ and not keep-network:
       network_.close
       network_ = null
+
+  close-websocket_ -> none:
+    if not websocket_: return
+    socket := websocket_
+    websocket_ = null
+    // Closing throws if the connection is already gone.
+    catch: socket.close
 
 class Client:
   token_/string
