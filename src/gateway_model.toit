@@ -158,7 +158,7 @@ abstract class Event:
       return EventThreadUpdate.from-json type data
     if type == "THREAD_DELETE":
       return EventThreadDelete.from-json type data
-    if type == "EVENT_GUILD_CREATE":
+    if type == "GUILD_CREATE":
       return EventGuildCreate.from-json type data
     if type == "MESSAGE_CREATE":
       return EventMessageCreate.from-json type data

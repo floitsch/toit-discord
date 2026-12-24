@@ -352,8 +352,6 @@ class Client:
     return GuildMember.from-json member-response
 
   /** Triggers the typing indicator for the given $channel-id. */
-  // TODO(florian): this function doesn't seem to work.
-  // I got disconnected when I used it.
   trigger-typing --channel-id/string:
     request_ "/channels/$channel-id/typing" --method=http.POST
 
@@ -377,12 +375,18 @@ class Client:
     response/http.Response? := ?
     if payload:
       response = client_.post-json payload --host=API-HOST_ --path="$API-PATH_/$path" --headers=headers
+    else if method == http.POST:
+      response = client_.post #[]
+          --host=API-HOST_
+          --path="$API-PATH_/$path"
+          --headers=headers
     else:
       headers.add "Content-Type" "application/json"
       response = client_.get
           API-HOST_
           "$API-PATH_/$path"
           --headers=headers
+    if response.status-code == http.STATUS-NO-CONTENT: return null
     if response.status-code != 200:
       throw "HTTP error: $response.status-code"
 

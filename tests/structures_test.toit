@@ -2,6 +2,7 @@
 // Use of this source code is governed by a Zero-Clause BSD license that can
 // be found in the TESTS_LICENSE file.
 
+import discord.gateway-model
 import discord.model
 import expect show *
 
@@ -129,6 +130,17 @@ test-guild:
   guild = model.Guild.from-json UNAVAILABLE-GUILD
   expect-not guild.is-available
   expect-equals "41771983423143937" guild.id
+
+  // The gateway sends 'unavailable: false' when a guild becomes available.
+  event := gateway-model.Event.from-json "GUILD_CREATE" {
+    "id": "41771983423143937",
+    "name": "Discord Testers",
+    "unavailable": false,
+  }
+  expect event is gateway-model.EventGuildCreate
+  guild = (event as gateway-model.EventGuildCreate).guild
+  expect guild.is-available
+  expect-equals "Discord Testers" guild.name
 
 test-guild-member:
   GUILD-MEMBER ::= {
