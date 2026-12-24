@@ -1,6 +1,7 @@
 sdk: ^2.0.0-alpha.150
 prefixes:
   discord: ..
+  http: pkg-http
 packages:
   ..:
     path: ..
